@@ -961,7 +961,7 @@ function saveSubject(e) {
               <h1>
                 hello, {name}! <span>♡</span>
               </h1>
-              <button className="profile-edit-button" onClick={() => { setNameInput(name); setShowProfileEdit(true); }}>✎ change name</button>
+              <button className="profile-edit-button" onClick={() => { setNameInput(name); setShowProfileEdit(true); }}>✎</button>
 
               <p>We don't have to do everything.</p>
 
@@ -1408,7 +1408,7 @@ function saveSubject(e) {
                 <span>♡ KITTY OS</span>
 
                 <span>
-                  made with ♡ by MP
+                  made with ♡ by NP
                 </span>
 
                 <span>
