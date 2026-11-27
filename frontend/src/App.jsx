@@ -426,6 +426,47 @@ function App() {
   const [subjectDeadline, setSubjectDeadline] = useState("");
   const [editingId, setEditingId] = useState(null);
 
+  // Keep up to six unfinished tasks in the queue, following subject/topic order.
+  function refillTaskQueue(currentTasks, currentSubjects) {
+    const pendingCount = currentTasks.filter((task) => !task.done && !task.skipped).length;
+    if (pendingCount >= 6) return currentTasks;
+
+    const queuedTopicKeys = new Set(
+      currentTasks
+        .filter((task) => task.subjectId && task.topicId)
+        .map((task) => `${task.subjectId}:${task.topicId}`)
+    );
+
+    const additions = [];
+    let remainingSlots = 6 - pendingCount;
+
+    for (const subject of currentSubjects) {
+      for (const topic of subject.topics || []) {
+        if (remainingSlots <= 0) break;
+        if (topic.done || topic.skipQueue) continue;
+
+        const key = `${subject.id}:${topic.id}`;
+        if (queuedTopicKeys.has(key)) continue;
+
+        additions.push({
+          id: topic.id,
+          title: topic.title,
+          subject: subject.name,
+          subjectId: subject.id,
+          topicId: topic.id,
+          done: false,
+          completedAt: null,
+          completedDate: null,
+        });
+        queuedTopicKeys.add(key);
+        remainingSlots -= 1;
+      }
+      if (remainingSlots <= 0) break;
+    }
+
+    return additions.length ? [...currentTasks, ...additions] : currentTasks;
+  }
+
   // Two simple routes: /page is name entry, /main is the dashboard.
   // A fresh reload always starts at /page; profile data remains saved locally.
   useEffect(() => {
@@ -455,6 +496,11 @@ function App() {
   useEffect(() => {
     localStorage.setItem("kitty-profiles", JSON.stringify(profiles));
   }, [profiles]);
+  useEffect(() => {
+    if (!activeProfileKey) return;
+    setTasks((currentTasks) => refillTaskQueue(currentTasks, subjects));
+  }, [activeProfileKey, subjects, tasks]);
+
   useEffect(() => {
     if (!activeProfileKey) return;
     localStorage.setItem("kitty-active-profile", activeProfileKey);
@@ -775,12 +821,38 @@ function saveSubject(e) {
     }
 
     function deleteTask(id) {
+      const taskToRemove = tasks.find((task) => task.id === id);
       setTasks((prev) => prev.filter((t) => t.id !== id));
+
+      if (taskToRemove?.subjectId && taskToRemove?.topicId) {
+        setSubjects((prev) =>
+          prev.map((subject) =>
+            subject.id === taskToRemove.subjectId
+              ? {
+                  ...subject,
+                  topics: subject.topics.map((topic) =>
+                    topic.id === taskToRemove.topicId
+                      ? { ...topic, skipQueue: true }
+                      : topic
+                  ),
+                }
+              : subject
+          )
+        );
+      }
     }
 
     function addTopicToDaily(subjectId) {
       const subject = subjects.find((s) => s.id === subjectId);
       if (!subject) return;
+
+      setSubjects((prev) =>
+        prev.map((s) =>
+          s.id === subject.id
+            ? { ...s, topics: s.topics.map((topic) => ({ ...topic, skipQueue: false })) }
+            : s
+        )
+      );
 
       setTasks((prev) => {
         const existingTopicIds = new Set(
@@ -1032,10 +1104,30 @@ function saveSubject(e) {
             {/* Tasks */}
             <div className="quest-list">
 
-              {tasks.map(task => (
+              {tasks
+                .filter((task) => !task.done && !task.skipped)
+                .sort((a, b) => {
+                  const subjectIndexA = subjects.findIndex((subject) => subject.id === a.subjectId);
+                  const subjectIndexB = subjects.findIndex((subject) => subject.id === b.subjectId);
+                  if (subjectIndexA !== subjectIndexB) {
+                    if (subjectIndexA === -1) return 1;
+                    if (subjectIndexB === -1) return -1;
+                    return subjectIndexA - subjectIndexB;
+                  }
+                  const subjectA = subjects[subjectIndexA];
+                  const subjectB = subjects[subjectIndexB];
+                  const topicIndexA = subjectA?.topics?.findIndex((topic) => topic.id === a.topicId) ?? -1;
+                  const topicIndexB = subjectB?.topics?.findIndex((topic) => topic.id === b.topicId) ?? -1;
+                  if (topicIndexA !== topicIndexB && topicIndexA !== -1 && topicIndexB !== -1) {
+                    return topicIndexA - topicIndexB;
+                  }
+                  return 0;
+                })
+                .slice(0, 6)
+                .map(task => (
                 <div
                   key={task.id}
-                  className={`quest-item ${task.done ? "completed" : ""}`}
+                  className="quest-item"
                 >
 
                   <button
@@ -1486,6 +1578,10 @@ function saveSubject(e) {
                                 onChange={(e) => setSubjectTopics(e.target.value)}
                                 required
                               />
+
+                              <p className="priority-instruction">
+                                💡 Add your highest-priority subject and tasks first. Kitty follows the order you add them.
+                              </p>
 
                               <label>
                                 Target date (optional)

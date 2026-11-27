@@ -3517,3 +3517,22 @@ button:active {
   .sky::after { animation: none !important; }
   .kitty-cursor-aware .kitty-eyes { transition: none !important; }
 }
+
+/* Kitty task queue: keep the six-task view comfortably scrollable */
+.quest-list {
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #c5a4e2 #f4eaff;
+}
+
+.priority-instruction {
+  margin: 0 0 3px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: #f1e7ff;
+  color: #977bb2;
+  font-size: 11px;
+  line-height: 1.5;
+}
